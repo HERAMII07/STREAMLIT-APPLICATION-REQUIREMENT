@@ -1,10 +1,12 @@
 import streamlit as st
 import pandas as pd
 import datetime
+import time
+import random
 
 # ---------------- PAGE CONFIG ----------------
 st.set_page_config(
-    page_title="Student Study Planner",
+    page_title="Ultimate Student Study Planner",
     page_icon="📚",
     layout="wide"
 )
@@ -13,46 +15,76 @@ st.set_page_config(
 if "plans" not in st.session_state:
     st.session_state.plans = []
 
+if "tasks" not in st.session_state:
+    st.session_state.tasks = []
+
+if "streak" not in st.session_state:
+    st.session_state.streak = 0
+
+if "productivity_log" not in st.session_state:
+    st.session_state.productivity_log = []
+
 # ---------------- SIDEBAR ----------------
 st.sidebar.title("📚 Study Planner")
-st.sidebar.write("Organize your study and track productivity")
 
 page = st.sidebar.radio(
-    "Navigate",
-    ["🏠 Home", "📝 Study Planner", "📊 Productivity Tracker", "⚙ Settings", "ℹ About"]
+    "Navigation",
+    [
+        "🏠 Dashboard",
+        "📝 Study Planner",
+        "✅ Task Manager",
+        "🍅 Pomodoro Timer",
+        "📊 Productivity Analytics",
+        "⚙ Settings",
+        "ℹ About"
+    ]
 )
 
-# ---------------- HOME ----------------
-if page == "🏠 Home":
+st.sidebar.divider()
 
-    st.title("📚 Student Study Planner")
+st.sidebar.metric("🔥 Study Streak", f"{st.session_state.streak} days")
 
-    col1, col2 = st.columns([2,1])
+st.sidebar.info("Stay consistent and keep your study streak alive!")
 
-    with col1:
-        name = st.text_input("Enter your name")
+# ---------------- DASHBOARD ----------------
+if page == "🏠 Dashboard":
 
-        if name:
-            st.success(f"Welcome {name}! Ready to start studying?")
+    st.title("📚 Student Productivity Dashboard")
 
-        st.write("""
-        This app helps you:
+    name = st.text_input("Enter your name")
 
-        • Plan your study schedule  
-        • Track your productivity  
-        • Improve your time management  
-        """)
+    if name:
+        st.success(f"Welcome back {name}! Let's stay productive today.")
 
-        if st.button("Start Planning 🚀"):
-            st.info("Go to the Study Planner from the sidebar.")
+    col1, col2, col3 = st.columns(3)
 
-    with col2:
-        st.image("https://cdn-icons-png.flaticon.com/512/3135/3135755.png")
+    col1.metric("Total Study Plans", len(st.session_state.plans))
+    col2.metric("Tasks Created", len(st.session_state.tasks))
+    col3.metric("Current Streak", st.session_state.streak)
+
+    st.divider()
+
+    quote = random.choice([
+        "Small progress is still progress.",
+        "Consistency beats motivation.",
+        "Study now, succeed later.",
+        "Focus on your goals."
+    ])
+
+    st.info(f"💡 Motivation: {quote}")
+
+    st.subheader("Quick Productivity Chart")
+
+    if st.session_state.productivity_log:
+
+        df = pd.DataFrame(st.session_state.productivity_log)
+
+        st.line_chart(df.set_index("Date"))
 
 # ---------------- STUDY PLANNER ----------------
 elif page == "📝 Study Planner":
 
-    st.title("📝 Create Study Plan")
+    st.title("📝 Study Planner")
 
     with st.form("study_form"):
 
@@ -65,7 +97,7 @@ elif page == "📝 Study Planner":
             date = st.date_input("Study Date")
 
         with col2:
-            time = st.time_input("Study Time")
+            time_input = st.time_input("Study Time")
             method = st.multiselect(
                 "Study Method",
                 ["Pomodoro","Flashcards","Practice Problems","Reading","Group Study"]
@@ -78,21 +110,23 @@ elif page == "📝 Study Planner":
 
         if submitted:
 
-            new_plan = {
+            plan = {
                 "Subject": subject,
                 "Difficulty": difficulty,
                 "Hours": hours,
                 "Date": date,
-                "Time": time,
+                "Time": time_input,
                 "Method": ", ".join(method),
                 "Focus": focus,
                 "Notes": notes
             }
 
-            st.session_state.plans.append(new_plan)
-            st.success("✅ Study Plan Saved!")
+            st.session_state.plans.append(plan)
 
-    # Show saved plans
+            st.success("Study Plan Saved!")
+
+    st.divider()
+
     if st.session_state.plans:
 
         st.subheader("📋 Your Study Plans")
@@ -102,81 +136,127 @@ elif page == "📝 Study Planner":
         st.dataframe(df, use_container_width=True)
 
         st.download_button(
-            "⬇ Download Study Plan",
+            "Download Study Plans",
             df.to_csv(index=False),
-            "study_plans.csv",
-            "text/csv"
+            "study_plans.csv"
         )
 
-# ---------------- PRODUCTIVITY ----------------
-elif page == "📊 Productivity Tracker":
+# ---------------- TASK MANAGER ----------------
+elif page == "✅ Task Manager":
 
-    st.title("📊 Productivity Tracker")
+    st.title("Task Manager")
+
+    task = st.text_input("New Task")
+
+    if st.button("Add Task"):
+
+        if task != "":
+            st.session_state.tasks.append(
+                {"task": task, "done": False}
+            )
+
+    st.subheader("Your Tasks")
+
+    for i, t in enumerate(st.session_state.tasks):
+
+        col1, col2 = st.columns([8,1])
+
+        done = col1.checkbox(t["task"], value=t["done"], key=i)
+
+        st.session_state.tasks[i]["done"] = done
+
+        if done:
+            st.session_state.streak += 1
+
+# ---------------- POMODORO TIMER ----------------
+elif page == "🍅 Pomodoro Timer":
+
+    st.title("Pomodoro Study Timer")
+
+    minutes = st.slider("Minutes",1,60,25)
+
+    if st.button("Start Timer"):
+
+        timer = minutes * 60
+
+        progress_bar = st.progress(0)
+
+        for i in range(timer):
+
+            time.sleep(1)
+
+            progress_bar.progress((i+1)/timer)
+
+        st.success("Session Complete! Take a short break.")
+
+# ---------------- PRODUCTIVITY ANALYTICS ----------------
+elif page == "📊 Productivity Analytics":
+
+    st.title("Productivity Analytics")
 
     productivity = st.slider("Today's Productivity (%)",0,100)
 
-    st.progress(productivity/100)
-
     mood = st.select_slider(
-        "Mood Today",
+        "Mood",
         options=["😴","😐","🙂","🔥"]
     )
 
-    tasks = st.number_input("Tasks Completed",0,20)
+    tasks_completed = st.number_input("Tasks Completed",0,20)
 
-    st.metric("Tasks Completed", tasks)
+    if st.button("Save Productivity Log"):
 
-    if st.checkbox("Show Study Chart"):
+        log = {
+            "Date": datetime.date.today(),
+            "Productivity": productivity,
+            "Tasks": tasks_completed
+        }
 
-        data = pd.DataFrame({
-            "Day":["Mon","Tue","Wed","Thu","Fri"],
-            "Hours":[2,3,1,4,2]
-        })
+        st.session_state.productivity_log.append(log)
 
-        st.bar_chart(data.set_index("Day"))
+        st.success("Productivity Saved")
+
+    if st.session_state.productivity_log:
+
+        df = pd.DataFrame(st.session_state.productivity_log)
+
+        st.subheader("Productivity Chart")
+
+        st.bar_chart(df.set_index("Date")["Productivity"])
+
+        st.subheader("Tasks Completed")
+
+        st.line_chart(df.set_index("Date")["Tasks"])
 
 # ---------------- SETTINGS ----------------
 elif page == "⚙ Settings":
 
-    st.title("⚙ Settings")
+    st.title("Settings")
 
     theme = st.selectbox("Theme",["Light","Dark"])
 
-    notify = st.toggle("Enable Notifications")
-
-    upload = st.file_uploader("Upload Study Materials")
+    notifications = st.toggle("Enable Notifications")
 
     color = st.color_picker("Theme Color")
 
-    st.info("Settings will apply on future versions.")
+    st.info("Settings will apply in future versions.")
 
 # ---------------- ABOUT ----------------
 elif page == "ℹ About":
 
-    st.title("ℹ About This App")
+    st.title("About This App")
 
     st.write("""
-    **Student Study Planner** helps students stay organized
-    and improve productivity.
+    The **Ultimate Student Study Planner** helps students stay organized,
+    track productivity, and maintain focus during study sessions.
 
-    ### Features
-    - Study schedule planner
-    - Productivity tracker
-    - Study method selection
-    - Downloadable study plans
+    Features included:
 
-    ### Target Users
-    - College students
-    - Senior high students
-
-    ### Inputs
-    - Subject
-    - Study hours
-    - Focus level
-    - Productivity
-
-    ### Outputs
-    - Study schedule
-    - Productivity charts
-    - Progress tracking
+    • Study planner  
+    • Task manager  
+    • Pomodoro timer  
+    • Productivity analytics  
+    • Motivation quotes  
+    • Study streak tracker  
     """)
+
+    st.success("Built with Streamlit for students.")
