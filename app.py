@@ -2,70 +2,141 @@ import streamlit as st
 import pandas as pd
 import datetime
 
-st.set_page_config(page_title="Student Study Planner", page_icon="📚", layout="wide")
+# ---------------- PAGE CONFIG ----------------
+st.set_page_config(
+    page_title="Student Study Planner",
+    page_icon="📚",
+    layout="wide"
+)
 
-page = st.sidebar.radio("Navigation", ["Home", "Study Planner", "Productivity Tracker", "Settings", "About"])
+# ---------------- SESSION STORAGE ----------------
+if "plans" not in st.session_state:
+    st.session_state.plans = []
 
-if page == "Home":
-    st.title("📚 Student Study Planner App")
+# ---------------- SIDEBAR ----------------
+st.sidebar.title("📚 Study Planner")
+st.sidebar.write("Organize your study and track productivity")
 
-    name = st.text_input("Enter your name")
+page = st.sidebar.radio(
+    "Navigate",
+    ["🏠 Home", "📝 Study Planner", "📊 Productivity Tracker", "⚙ Settings", "ℹ About"]
+)
 
-    if name:
-        st.success(f"Hello {name}! Let's plan your study schedule.")
+# ---------------- HOME ----------------
+if page == "🏠 Home":
 
-    st.image("https://cdn-icons-png.flaticon.com/512/3135/3135755.png")
+    st.title("📚 Student Study Planner")
 
-    st.button("Start Planning")
-
-elif page == "Study Planner":
-    st.title("📝 Study Planner")
-
-    col1, col2 = st.columns(2)
+    col1, col2 = st.columns([2,1])
 
     with col1:
-        subject = st.text_input("Subject")
-        difficulty = st.selectbox("Difficulty", ["Easy","Medium","Hard"])
-        hours = st.slider("Study Hours",1,10)
-        date = st.date_input("Study Date")
+        name = st.text_input("Enter your name")
+
+        if name:
+            st.success(f"Welcome {name}! Ready to start studying?")
+
+        st.write("""
+        This app helps you:
+
+        • Plan your study schedule  
+        • Track your productivity  
+        • Improve your time management  
+        """)
+
+        if st.button("Start Planning 🚀"):
+            st.info("Go to the Study Planner from the sidebar.")
 
     with col2:
-        time = st.time_input("Study Time")
-        method = st.multiselect(
-            "Study Method",
-            ["Pomodoro","Flashcards","Practice Problems","Reading","Group Study"]
+        st.image("https://cdn-icons-png.flaticon.com/512/3135/3135755.png")
+
+# ---------------- STUDY PLANNER ----------------
+elif page == "📝 Study Planner":
+
+    st.title("📝 Create Study Plan")
+
+    with st.form("study_form"):
+
+        col1, col2 = st.columns(2)
+
+        with col1:
+            subject = st.text_input("Subject")
+            difficulty = st.selectbox("Difficulty", ["Easy","Medium","Hard"])
+            hours = st.slider("Study Hours",1,10)
+            date = st.date_input("Study Date")
+
+        with col2:
+            time = st.time_input("Study Time")
+            method = st.multiselect(
+                "Study Method",
+                ["Pomodoro","Flashcards","Practice Problems","Reading","Group Study"]
+            )
+            focus = st.radio("Focus Level",["Low","Medium","High"])
+
+        notes = st.text_area("Notes")
+
+        submitted = st.form_submit_button("Save Study Plan")
+
+        if submitted:
+
+            new_plan = {
+                "Subject": subject,
+                "Difficulty": difficulty,
+                "Hours": hours,
+                "Date": date,
+                "Time": time,
+                "Method": ", ".join(method),
+                "Focus": focus,
+                "Notes": notes
+            }
+
+            st.session_state.plans.append(new_plan)
+            st.success("✅ Study Plan Saved!")
+
+    # Show saved plans
+    if st.session_state.plans:
+
+        st.subheader("📋 Your Study Plans")
+
+        df = pd.DataFrame(st.session_state.plans)
+
+        st.dataframe(df, use_container_width=True)
+
+        st.download_button(
+            "⬇ Download Study Plan",
+            df.to_csv(index=False),
+            "study_plans.csv",
+            "text/csv"
         )
 
-        focus = st.radio("Focus Level",["Low","Medium","High"])
-
-    notes = st.text_area("Notes")
-
-    if st.button("Save Plan"):
-        st.success("Study Plan Saved!")
-
-elif page == "Productivity Tracker":
+# ---------------- PRODUCTIVITY ----------------
+elif page == "📊 Productivity Tracker":
 
     st.title("📊 Productivity Tracker")
 
-    productivity = st.slider("Today's Productivity",0,100)
+    productivity = st.slider("Today's Productivity (%)",0,100)
 
     st.progress(productivity/100)
 
     mood = st.select_slider(
-        "Mood",
+        "Mood Today",
         options=["😴","😐","🙂","🔥"]
     )
 
     tasks = st.number_input("Tasks Completed",0,20)
 
-    if st.checkbox("Show Study Data"):
-        df = pd.DataFrame({
+    st.metric("Tasks Completed", tasks)
+
+    if st.checkbox("Show Study Chart"):
+
+        data = pd.DataFrame({
             "Day":["Mon","Tue","Wed","Thu","Fri"],
             "Hours":[2,3,1,4,2]
         })
-        st.dataframe(df)
 
-elif page == "Settings":
+        st.bar_chart(data.set_index("Day"))
+
+# ---------------- SETTINGS ----------------
+elif page == "⚙ Settings":
 
     st.title("⚙ Settings")
 
@@ -73,34 +144,39 @@ elif page == "Settings":
 
     notify = st.toggle("Enable Notifications")
 
-    upload = st.file_uploader("Upload Study Files")
+    upload = st.file_uploader("Upload Study Materials")
 
     color = st.color_picker("Theme Color")
 
-elif page == "About":
+    st.info("Settings will apply on future versions.")
 
-    st.title("About This App")
+# ---------------- ABOUT ----------------
+elif page == "ℹ About":
 
-    st.subheader("What the App Does")
+    st.title("ℹ About This App")
+
     st.write("""
-    This application helps students organize study schedules
-    and track productivity.
-    """)
+    **Student Study Planner** helps students stay organized
+    and improve productivity.
 
-    st.subheader("Target Users")
-    st.write("""
-    College students and senior high students who want
-    to improve time management.
-    """)
+    ### Features
+    - Study schedule planner
+    - Productivity tracker
+    - Study method selection
+    - Downloadable study plans
 
-    st.subheader("Inputs Collected")
-    st.write("""
-    Name, subject, study hours, focus level,
-    study methods and productivity levels.
-    """)
+    ### Target Users
+    - College students
+    - Senior high students
 
-    st.subheader("Outputs")
-    st.write("""
-    Study plan summary, productivity tracker
-    and progress visualization.
+    ### Inputs
+    - Subject
+    - Study hours
+    - Focus level
+    - Productivity
+
+    ### Outputs
+    - Study schedule
+    - Productivity charts
+    - Progress tracking
     """)
